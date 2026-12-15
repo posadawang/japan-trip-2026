@@ -22,6 +22,11 @@ create table if not exists public.expenses (
  check((category='settlement')=(split_mode='settlement')),
  check(split_mode<>'settlement' or (total_twd=partner_twd and partner_twd>0))
 );
+alter table public.expenses add column if not exists currency text not null default 'TWD' check(currency in ('TWD','JPY'));
+alter table public.expenses add column if not exists fx_rate numeric(10,6) not null default 1 check(fx_rate>0 and fx_rate<=10);
+alter table public.expenses add column if not exists original_total integer check(original_total between 0 and 100000000);
+alter table public.expenses add column if not exists original_partner integer check(original_partner between 0 and 100000000);
+update public.expenses set original_total=total_twd,original_partner=partner_twd where original_partner is null;
 create table if not exists public.expense_receipts (
  expense_id uuid primary key references public.expenses(id) on delete cascade,
  photo text not null check(char_length(photo)<=750000 and photo like 'data:image/jpeg;base64,%')
@@ -54,11 +59,19 @@ declare e public.expenses; saved uuid;
 begin
  if not public.is_trip_member() then raise exception 'Not a trip member'; end if;
  e:=jsonb_populate_record(null::public.expenses,p_row);
+ e.currency:=coalesce(e.currency,'TWD');
+ e.fx_rate:=case when e.currency='TWD' then 1 else e.fx_rate end;
+ if e.currency not in ('TWD','JPY') or e.fx_rate is null or e.fx_rate<=0 or e.fx_rate>10 then raise exception 'Invalid exchange rate'; end if;
+ e.original_total:=case when p_row ? 'original_total' then e.original_total else e.total_twd end;
+ e.original_partner:=coalesce(e.original_partner,e.partner_twd);
+ if e.original_partner is null or e.original_partner<0 or e.original_partner>100000000 or (e.original_total is not null and (e.original_total<e.original_partner or e.original_total>100000000)) then raise exception 'Invalid original amount'; end if;
+ e.total_twd:=round(e.original_total*e.fx_rate);
+ e.partner_twd:=round(e.original_partner*e.fx_rate);
  if p_expected is null then
-  insert into public.expenses(id,created_by,title,spent_on,category,payer_id,partner_id,split_mode,total_twd,partner_twd,payer_percent,note)
-  values(e.id,auth.uid(),e.title,e.spent_on,e.category,e.payer_id,e.partner_id,e.split_mode,e.total_twd,e.partner_twd,e.payer_percent,coalesce(e.note,'')) returning id into saved;
+  insert into public.expenses(id,created_by,title,spent_on,category,payer_id,partner_id,split_mode,total_twd,partner_twd,payer_percent,note,currency,fx_rate,original_total,original_partner)
+  values(e.id,auth.uid(),e.title,e.spent_on,e.category,e.payer_id,e.partner_id,e.split_mode,e.total_twd,e.partner_twd,e.payer_percent,coalesce(e.note,''),e.currency,e.fx_rate,e.original_total,e.original_partner) returning id into saved;
  else
-  update public.expenses set title=e.title,spent_on=e.spent_on,category=e.category,payer_id=e.payer_id,partner_id=e.partner_id,split_mode=e.split_mode,total_twd=e.total_twd,partner_twd=e.partner_twd,payer_percent=e.payer_percent,note=coalesce(e.note,'') where id=e.id and updated_at=p_expected returning id into saved;
+  update public.expenses set title=e.title,spent_on=e.spent_on,category=e.category,payer_id=e.payer_id,partner_id=e.partner_id,split_mode=e.split_mode,total_twd=e.total_twd,partner_twd=e.partner_twd,payer_percent=e.payer_percent,note=coalesce(e.note,''),currency=e.currency,fx_rate=e.fx_rate,original_total=e.original_total,original_partner=e.original_partner where id=e.id and updated_at=p_expected returning id into saved;
   if saved is null then raise exception 'This expense has changed. Reopen it before editing.'; end if;
  end if;
  if p_remove_photo then delete from public.expense_receipts where expense_id=saved; end if;
