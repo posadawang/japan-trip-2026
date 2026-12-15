@@ -51,11 +51,11 @@ async function lookup(f,hotel){
   out.innerHTML='<div role="status"><strong>'+esc(message)+'</strong></div>'+
   (places.length?'<details '+(places.length>1?'open':'')+'><summary>飯店／地點候選（'+places.length+' 筆，可切換）</summary>'+places.map((p,i)=>'<button class="candidate" type="button" data-candidate="'+i+'" '+(selected===i?'aria-pressed="true"':'aria-pressed="false"')+'>'+(selected===i?'✓ 已填入 · ':'')+esc(p.displayName?.text||name)+'<small>'+esc(p.formattedAddress||'')+'</small></button>').join('')+'</details>':'')+
   (stationMessage?'<p>'+esc(stationMessage)+'</p>':'')+
-  (stations.length?'<details open><summary>附近車站候選（請核對 JR 營運）</summary>'+stations.map((p,i)=>'<button class="candidate" type="button" data-station="'+i+'" aria-pressed="'+(selectedStation===i)+'">'+(selectedStation===i?'✓ 已填入 · ':'')+esc(p.name)+' · '+esc(Number.isFinite(p.minutes)?p.minutes+' 分鐘':'無步行資料')+'<small>'+esc(p.address||'')+'</small></button>').join('')+'</details>':'');
+  (stations.length?'<details open><summary>JR 車站候選（依鐵道營運公司核對）</summary>'+stations.map((p,i)=>'<button class="candidate" type="button" data-station="'+i+'" aria-pressed="'+(selectedStation===i)+'">'+(selectedStation===i?'✓ 已填入 · ':'')+esc(p.name)+' · '+esc(Number.isFinite(p.minutes)?p.minutes+' 分鐘 · '+(Number.isFinite(p.distanceMeters)?p.distanceMeters+' 公尺':'步行路線'):'路線未取得 · 直線 '+p.straightMeters+' 公尺')+'<small>'+esc(p.address||'')+'</small></button>').join('')+'</details>':'');
   out.querySelectorAll('[data-candidate]').forEach(b=>b.onclick=()=>{if(!btn.disabled)choosePlace(Number(b.dataset.candidate))});
   out.querySelectorAll('[data-station]').forEach(b=>b.onclick=()=>{if(!btn.disabled){fillStation(Number(b.dataset.station));show('已更新車站欄位，確認後按儲存。')}});
  }
- function fillStation(i){const p=stations[i];if(!p)return;selectedStation=i;f.elements.station.value=p.name||'';f.elements.walk_minutes.value=Number.isFinite(p.minutes)?p.minutes:'';f.elements.station_verified.checked=false;stationMessage='已填入候選車站及可取得的步行時間，請核對是否為 JR；也可切換其他候選站。'}
+ function fillStation(i){const p=stations[i];if(!p)return;selectedStation=i;f.elements.station.value=p.name||'';f.elements.walk_minutes.value=Number.isFinite(p.minutes)?p.minutes:'';f.elements.station_verified.checked=false;stationMessage=Number.isFinite(p.minutes)?'已填入 JR 車站及 Google Maps 步行時間；車站入口及行人路線仍請核對。':'已填入 JR 車站名稱；路線未取得，不填入猜測時間。'+(p.routeError?' '+p.routeError:'')}
  async function choosePlace(i){
   if(!active()||!places[i])return;
   const p=places[i], same=selected===i; if(same)return;
@@ -70,12 +70,14 @@ async function lookup(f,hotel){
   try{
    const d=await invoke({action:'stations',placeId:p.id,address:p.formattedAddress});
    if(!active())return;
-   stations=(Array.isArray(d.stations)?d.stations:[]).filter(x=>x&&x.name).sort((a,b)=>(Number.isFinite(a.minutes)?a.minutes:Infinity)-(Number.isFinite(b.minutes)?b.minutes:Infinity));
+   if(d.version!==2)throw Error('後端仍為舊版，請部署新版 rapid-processor');
+   stations=(Array.isArray(d.stations)?d.stations:[]).filter(x=>x&&x.name&&x.jrVerified===true).sort((a,b)=>(Number.isFinite(a.minutes)?a.minutes:Infinity)-(Number.isFinite(b.minutes)?b.minutes:Infinity));
    const first=stations.findIndex(x=>Number.isFinite(x.minutes));
    if(first>=0)fillStation(first);
    else if(stations.length)fillStation(0);
    else{stationMessage='沒有查到車站候選，請手動確認車站與步行時間。'}
-   show('已自動填入查詢資訊，請核對飯店及車站後儲存。');
+   if(d.routeErrors?.length)stationMessage+=' 路線服務：'+d.routeErrors.join('；');
+   show(first>=0?'已自動填入 JR 車站與步行時間。':'已查詢 JR 車站，但尚無有效步行路線。');
   }catch(e){if(active()){stationMessage='飯店資訊已填入，但車站查詢失敗：'+e.message+'。可手動填寫或重新查詢。';show('已填入飯店資訊。')}}
   finally{if(active())lock(false)}
  }
