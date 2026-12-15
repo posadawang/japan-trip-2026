@@ -65,7 +65,6 @@ async function lookup(f,hotel){
   f.elements.map_url.value=p.googleMapsUri||maps([p.displayName?.text,p.formattedAddress].filter(Boolean).join(' '));
   const city=region(p.formattedAddress);if(city)f.elements.city.value=city;
   if(!hotel){show('已自動填入地點資訊，確認後按儲存。');return}
-  const manualStation=f.elements.station.value.trim(), manualMinutes=f.elements.walk_minutes.value, manualVerified=f.elements.station_verified.checked;
   f.elements.station.value='';f.elements.walk_minutes.value='';f.elements.station_verified.checked=false;
   lock(true);show('已填入飯店名稱、地址與地圖，正在查詢車站…');lock(true);
   try{
@@ -75,7 +74,7 @@ async function lookup(f,hotel){
    const first=stations.findIndex(x=>Number.isFinite(x.minutes));
    if(first>=0)fillStation(first);
    else if(stations.length)fillStation(0);
-   else{if(manualVerified&&manualStation){f.elements.station.value=manualStation;f.elements.walk_minutes.value=manualMinutes;f.elements.station_verified.checked=false}stationMessage='沒有查到車站候選，請手動確認車站與步行時間。'}
+   else{stationMessage='沒有查到車站候選，請手動確認車站與步行時間。'}
    show('已自動填入查詢資訊，請核對飯店及車站後儲存。');
   }catch(e){if(active()){stationMessage='飯店資訊已填入，但車站查詢失敗：'+e.message+'。可手動填寫或重新查詢。';show('已填入飯店資訊。')}}
   finally{if(active())lock(false)}
