@@ -48,3 +48,5 @@
 }
 @media(max-width:360px){.fields{grid-template-columns:minmax(0,1fr)}.ledger-people{grid-template-columns:minmax(0,1fr)}.top-right{justify-content:flex-end}.wheel-result{height:190px;min-height:190px;max-height:190px}}
 @media(prefers-reduced-motion:reduce){.shiba-tail,.shiba-celebrate{animation:none!important}}
+
+.profile-summary{display:flex;align-items:center;gap:14px;margin-bottom:22px;min-width:0}.profile-avatar{width:54px;height:54px;flex:0 0 54px;font-size:22px;display:grid;place-items:center;background:var(--sage);color:#254a40;border-radius:50%;font-weight:700}.profile-summary>div{min-width:0;overflow-wrap:anywhere}.profile-summary h3,.profile-summary p{margin:3px 0}.profile-summary h3{font-size:19px}#profileNameForm input{width:100%;min-height:44px}#profileNameForm button{min-height:42px}
