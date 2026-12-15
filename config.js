@@ -1,3 +1,2 @@
-// 公開前端設定：只填 Supabase Project URL 與 publishable / anon key。
-// 不可填 service_role、secret key 或 Google Maps API key。
-window.TRIP_CONFIG = { supabaseUrl: '', supabaseKey: '' };
+// Public browser configuration. Never put secret or service_role keys here.
+window.TRIP_CONFIG = { supabaseUrl: 'https://gnghtzxnxidwzbwpewxw.supabase.co', supabaseKey: 'sb_publishable_QjIRIw_bI2FI55cBFl6y4w_qES4Asx5' };
