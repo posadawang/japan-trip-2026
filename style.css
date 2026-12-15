@@ -13,3 +13,38 @@
 
 
 .shiba-mood-note{color:#94623e;font-size:13px;font-weight:600;margin:8px 0 16px}.shiba-center[data-mood="4"]{background:#faead9;border-color:#c58a60}
+
+/* Stable compositor layers; reserve the result area to avoid layout jumps. */
+.wheel-stage{isolation:isolate;flex-shrink:0;aspect-ratio:1/1;overflow:visible;box-sizing:border-box}
+.wheel-stage canvas{position:absolute;inset:7px;width:calc(100% - 14px);height:calc(100% - 14px);aspect-ratio:1/1;transform-origin:50% 50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;will-change:transform}
+.shiba-center{isolation:isolate;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:translate3d(-50%,-50%,0)}
+.wheel-pointer.shiba-tail{backface-visibility:hidden;-webkit-backface-visibility:hidden;will-change:transform;filter:none}
+.shiba-chosen .shiba-tail{animation:none;transform:translateX(-50%)}
+.wheel-result{height:200px;min-height:200px;max-height:200px;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;justify-content:flex-start}
+.wheel-result h2{margin:8px 0}.wheel-layout>*{min-width:0}.wheel-spin{touch-action:manipulation}
+@media(max-width:800px){
+ .wheel-layout{grid-template-columns:minmax(0,1fr);gap:12px}
+ .wheel-play{padding:16px 12px}.wheel-stage{width:min(100%,340px,calc(100vw - 58px));margin:26px auto 15px;box-shadow:0 3px 12px #254a401a}
+ .wheel-result{height:180px;min-height:180px;max-height:180px;padding:14px}.wheel-result h2{font-size:20px}.wheel-result p{font-size:13px;line-height:1.6}
+ .wheel-spin{width:100%;max-width:340px;min-height:48px}
+ .shiba-spinning .shiba-tail{animation-duration:.48s}
+ .wheel-editor{padding:16px}.wheel-option input,#wheelTitle{font-size:16px;min-height:44px}.wheel-option button{min-height:44px;min-width:44px}
+}
+@media(max-width:700px){
+ html{overflow-x:clip}body{max-width:100%;overscroll-behavior-x:none}
+ .shell,main,aside{min-width:0;max-width:100%}
+ aside{padding:10px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));backdrop-filter:none;-webkit-backdrop-filter:none;background:#eeeee5}
+ nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible}
+ nav button{min-height:36px;min-width:0;justify-content:center;white-space:normal;font-size:11px;padding:6px 3px;line-height:1.2}
+ nav button span{font-size:14px;flex-shrink:0}main{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+ header{min-height:54px;height:auto;padding:8px 0;gap:8px}.crumb{min-width:0;overflow-wrap:anywhere}.top-right{min-width:0;gap:5px}.status{font-size:10px}.top-right .btn{min-height:32px}
+ .page-head{flex-wrap:wrap;gap:12px}.page-head h1{font-size:25px}.page-head>.btn{min-height:40px}
+ input,select,textarea{font-size:16px;min-width:0}.fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fields>*{min-width:0}
+ dialog{box-sizing:border-box;width:calc(100% - 24px);max-width:480px;max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:16px;overflow:auto;overscroll-behavior:contain}
+ dialog::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}
+ .shiba-popup{padding:0 2px 8px}.shiba-celebrate{width:105px}.shiba-popup h2{font-size:26px}.shiba-popup p{padding:14px}.shiba-popup .actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.shiba-popup .actions button{min-height:46px;padding:9px 4px;white-space:normal}
+ .ledger-metric strong,.ledger-entry-right strong,.ledger-total strong{overflow-wrap:anywhere;white-space:normal}.ledger-person-grid{min-width:0}.ledger-breakdown-row{min-width:0}.ledger-breakdown-amount{min-width:0}
+ .actions button{touch-action:manipulation}.card-bottom .btn{min-height:36px}footer{padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+}
+@media(max-width:360px){.fields{grid-template-columns:minmax(0,1fr)}.ledger-people{grid-template-columns:minmax(0,1fr)}.top-right{justify-content:flex-end}.wheel-result{height:190px;min-height:190px;max-height:190px}}
+@media(prefers-reduced-motion:reduce){.shiba-tail,.shiba-celebrate{animation:none!important}}
