@@ -146,6 +146,33 @@ async function loadExpenses(silent=true){
  const job=(async()=>{try{const {data,error}=await sb.from('expenses').select('*,currency,fx_rate,original_total,original_partner,expense_receipts(expense_id)').order('spent_on',{ascending:false}).order('created_at',{ascending:false});if(error)throw error;if(epoch!==expenseEpoch||me?.id!==owner)return false;expenseRows=data||[];expenseReady=true;expenseError='';if(page==='expenses')renderExpenses();return true}catch(e){if(epoch===expenseEpoch&&me?.id===owner){expenseError=e.message||'記帳同步失敗';if(page==='expenses')renderExpenses();if(!silent)toast(expenseError)}return false}})();
  expenseJob=job;try{return await job}finally{if(expenseJob===job)expenseJob=null}
 }
+
+function expenseBreakdown(rows,id,mode){
+ let running=0;const lines=[];
+ const ordered=rows.slice().sort((a,b)=>String(a.spent_on).localeCompare(String(b.spent_on))||String(a.created_at).localeCompare(String(b.created_at))||String(a.id).localeCompare(String(b.id)));
+ for(const x of ordered){
+  const payer=x.payer_id===id,partner=x.partner_id===id;if(!payer&&!partner)continue;
+  const p=Number(x.partner_twd)||0,t=x.total_twd==null?p:Number(x.total_twd);
+  const settlement=x.category==='settlement';let delta=0,label='';
+  if(mode==='paid'){if(!payer||settlement)continue;delta=t;label=x.total_twd==null?'已知代墊支出':'本人付款'}
+  else if(mode==='share'){if(settlement)continue;delta=payer?t-p:p;label=payer?'本人應負擔':'由旅伴代墊'}
+  else{delta=payer?p:-p;label=settlement?(payer?'已還款給旅伴':'收到旅伴還款'):(payer?'替旅伴代墊':'旅伴替我代墊')}
+  if(delta===0)continue;running+=delta;lines.push({x,delta,label,running});
+ }
+ return {lines,total:running};
+}
+function signedMoney(n){return (n<0?'−':'+')+money(Math.abs(n))}
+function ledgerMetric(id,mode,label,value){return '<button type="button" class="fact ledger-metric" data-action="ledger-'+mode+'" data-id="'+esc(id)+'"><span>'+esc(label)+' <span class="ledger-chevron" aria-hidden="true">↗</span></span><strong>'+esc(value)+'</strong><small>查看明細</small></button>'}
+function showLedgerBreakdown(id,mode){
+ if(!me||!expenseReady||!state.members.some(m=>m.id===id))return;
+ const labels={paid:'已付消費',share:'應負擔',balance:'結算加減明細'};
+ const result=expenseBreakdown(expenseRows,id,mode);
+ const info=mode==='balance'?'正數＝應收回；負數＝應支付。還款會抵銷原欠款。':mode==='paid'?'列出本人付款的消費，不包含還款。':'列出本人實際應負擔的消費，不包含還款。';
+ modal(member(id)+' · '+labels[mode],'<div class="ledger-breakdown-head"><div class="eyebrow">PERSONAL LEDGER · TWD</div><div class="ledger-tabs">'+[['paid','已付消費'],['share','應負擔'],['balance','結算加減']].map(([key,label])=>'<button class="btn small '+(mode===key?'primary':'')+'" data-action="ledger-'+key+'" data-id="'+esc(id)+'">'+label+'</button>').join('')+'</div><p class="hint">'+info+' 金額依原紀錄保存匯率換算為台幣。</p><strong class="ledger-breakdown-total">'+(mode==='balance'?signedMoney(result.total):money(result.total))+'</strong><small>'+result.lines.length+' 筆明細</small></div>'+
+ (result.lines.length?'<div class="ledger-breakdown-list">'+result.lines.map(({x,delta,label,running})=>'<article class="ledger-breakdown-row"><div class="ledger-icon" aria-hidden="true">'+(expenseCategories[x.category]||expenseCategories.other)[0]+'</div><div class="ledger-breakdown-main"><small>'+esc(x.spent_on)+' · '+esc(label)+'</small><strong>'+esc(x.title)+'</strong><small>'+esc(member(x.payer_id))+' 付款'+(x.currency==='JPY'?' · 原始金額 '+esc(originalMoney(originalTotal(x)??originalPartner(x),x.currency))+' · 匯率 '+esc(x.fx_rate):'')+'</small><button class="btn small" data-action="edit-expense" data-id="'+esc(x.id)+'">查看／編輯紀錄</button></div><div class="ledger-breakdown-amount"><strong class="'+(delta<0?'ledger-minus':'ledger-plus')+'">'+signedMoney(delta)+'</strong><small>累計 '+(mode==='balance'?signedMoney(running):money(running))+'</small></div></article>').join('')+'</div>':'<p class="hint">目前沒有相關紀錄。</p>')+'<div class="actions"><button class="btn" id="closeLedgerDetail">關閉</button></div>');
+ $('#closeLedgerDetail').onclick=close;
+}
+
 function renderExpenses(){
  const root=$('#content');if(page!=='expenses'||!me)return;
  const heading=head('TRAVEL LEDGER / 04','旅行記帳','每一筆花費、每一張收據，兩人一起記錄。','add-expense','新增記帳');
@@ -158,7 +185,7 @@ function renderExpenses(){
  const options=(values,selected)=>values.map(([v,t])=>'<option value="'+esc(v)+'" '+(v===selected?'selected':'')+'>'+esc(t)+'</option>').join('');
  const balance=creditor&&debtor?'<div class="ledger-transfer"><span>'+esc(debtor.name)+'</span><span aria-hidden="true">→</span><span>'+esc(creditor.name)+'</span></div><strong class="ledger-balance">'+money(sum.balance[creditor.id])+'</strong><small>目前尚未結清</small><button class="btn ledger-settle" data-action="settle-expense">記錄還款</button>':'<strong class="ledger-balance">NT$ 0</strong><small>兩人已結清</small>';
  root.innerHTML=heading+'<div class="ledger-hero"><div><div class="eyebrow">SETTLEMENT · TWD</div><h2>誰該給誰多少錢</h2>'+balance+'</div><div class="ledger-total"><small>已知旅行總支出（折合台幣）</small><strong>'+money(sum.total)+'</strong><small>'+expenseRows.filter(x=>x.category!=='settlement').length+' 筆消費'+(sum.unknown?' · '+sum.unknown+' 筆只記代墊部分':'')+'</small></div></div>'+
- '<div class="ledger-people">'+ms.map(m=>'<div class="panel"><h3>'+esc(m.name)+'</h3><div class="ledger-person-grid">'+fact('已付消費',money(sum.paid[m.id]))+fact('應負擔',money(sum.share[m.id]))+'</div><p class="hint">'+(sum.balance[m.id]>=0?'待收回 ':'待支付 ')+money(Math.abs(sum.balance[m.id]))+'</p></div>').join('')+'</div>'+
+ '<div class="ledger-people">'+ms.map(m=>'<div class="panel"><h3>'+esc(m.name)+'</h3><div class="ledger-person-grid">'+ledgerMetric(m.id,'paid','已付消費',money(sum.paid[m.id]))+ledgerMetric(m.id,'share','應負擔',money(sum.share[m.id]))+'</div>'+ledgerMetric(m.id,'balance',sum.balance[m.id]>=0?'待收回':'待支付',money(Math.abs(sum.balance[m.id])))+'</div>').join('')+'</div>'+
  '<div class="section-head"><h2>消費明細</h2><span class="hint">'+list.length+' 筆紀錄</span></div>'+
  '<div class="toolbar ledger-toolbar"><select id="expenseDay">'+options([['all','全部日期'],...filters.map(d=>[d,d])],expenseDay)+'</select><select id="expenseCat">'+options([['all','全部分類'],...Object.entries(expenseCategories).map(([k,v])=>[k,v.join(' ')])],expenseCat)+'</select></div>'+
  (expenseError?'<p class="notice">同步失敗：'+esc(expenseError)+'</p>':'')+
@@ -209,6 +236,6 @@ function expenseForm(existing={},settle=false){
  f.onsubmit=async ev=>{ev.preventDefault();if(photoBusy)return;const a=read();if(a.currency==='JPY'&&(!Number.isFinite(a.rate)||a.rate<=0||a.rate>10))return toast('請輸入有效匯率');if(!a.o||!e.title.value.trim())return toast('請填寫完整消費資訊');if(!Number.isInteger(a.partner)||a.partner<0||a.partner>100000000||a.t!=null&&(!Number.isInteger(a.t)||a.t<0||a.t>100000000||a.partner>a.t)||a.m!=='advance'&&a.t==null||a.m==='settlement'&&a.partner<=0||a.m==='percent'&&(!Number.isFinite(a.pct)||a.pct<0||a.pct>100))return toast('請確認金額及比例，分攤不得大於總價');const row={id:x.id||uid(),title:e.title.value.trim(),spent_on:e.spent_on.value,category:e.category.value,payer_id:a.p,partner_id:a.o.id,split_mode:a.m,currency:a.currency,fx_rate:a.rate,original_total:a.t,original_partner:a.partner,total_twd:a.t==null?null:toTwd(a.t,a.rate),partner_twd:toTwd(a.partner,a.rate),payer_percent:a.m==='percent'?a.pct:null,note:e.note.value.trim()};save.disabled=true;try{const {error}=await sb.rpc('save_trip_expense',{p_row:row,p_photo:photo,p_remove_photo:!!$('#removeReceipt')?.checked,p_expected:x.updated_at||null});if(error)throw error;close();if(expenseJob)await expenseJob;await loadExpenses(false);toast('已儲存共用記帳')}catch(err){toast(err.message);save.disabled=false}};
 }
 async function deleteExpense(id){const x=expenseRows.find(e=>e.id===id);if(!x||!confirm('確定刪除「'+x.title+'」？收據及分帳將一併移除。'))return;const {data,error}=await sb.from('expenses').delete().eq('id',id).eq('updated_at',x.updated_at).select('id');if(error)return toast(error.message);if(!data?.length)return toast('紀錄已變更，請重新同步');if(expenseJob)await expenseJob;await loadExpenses(false);toast('已刪除記帳')}
-function ledgerAction(action,id){if(action==='add-expense')expenseForm();else if(action==='settle-expense')expenseForm({},true);else if(action==='edit-expense'){const x=expenseRows.find(e=>e.id===id);if(x)expenseForm(x)}else if(action==='expense-photo')expensePhoto(id);else if(action==='delete-expense')deleteExpense(id);else if(action==='sync-expenses')loadExpenses(false)}
+function ledgerAction(action,id){if(['ledger-paid','ledger-share','ledger-balance'].includes(action))showLedgerBreakdown(id,action.slice(7));else if(action==='add-expense')expenseForm();else if(action==='settle-expense')expenseForm({},true);else if(action==='edit-expense'){const x=expenseRows.find(e=>e.id===id);if(x)expenseForm(x)}else if(action==='expense-photo')expensePhoto(id);else if(action==='delete-expense')deleteExpense(id);else if(action==='sync-expenses')loadExpenses(false)}
 
 $('#closeModal').onclick=close;$('#modal').addEventListener('close',()=>{if(!$('#modal').open)detailId=null});$('#syncNow').onclick=async()=>{const b=$('#syncNow');b.disabled=true;try{if(await refresh(false,true))toast('已重新整理雲端資料')}finally{b.disabled=false}};$('#settings').onclick=settings;$('#profile').onclick=settings;document.addEventListener('click',e=>{let b=e.target.closest('[data-page],[data-action]');if(!b)return;if(b.dataset.page)go(b.dataset.page);else if(b.dataset.action==='settings')settings();else if(b.dataset.action==='add-hotel')formItem('hotel');else if(b.dataset.action==='add-spot')formItem('spot',{},b.dataset.day);else if(b.dataset.action==='delete-item')deleteItem(b.dataset.id,b);else if(b.dataset.action==='detail')detail(b.dataset.id);else ledgerAction(b.dataset.action,b.dataset.id)});window.addEventListener('hashchange',()=>{let p=location.hash.slice(1);if(names[p]&&p!==page){page=p;render()}});page=names[location.hash.slice(1)]?location.hash.slice(1):'home';refresh();if(cloud&&sb){setInterval(()=>{if(document.visibilityState==='visible')refresh(true)},5000);window.addEventListener('focus',()=>refresh(true));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh(true)})}
