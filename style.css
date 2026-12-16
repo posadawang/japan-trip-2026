@@ -68,3 +68,5 @@
 @media(prefers-reduced-motion:reduce){.hotel-photo-frame[aria-busy="true"] .hotel-photo-placeholder{animation:none}}
 
 .cover-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cover-choice{min-width:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--white)}.cover-choice img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--sage)}.cover-choice button{width:100%;min-height:40px}#coverUploadForm input{margin:10px 0}#coverUploadForm button{min-height:44px}#coverEditor h3{margin:16px 0 8px}
+
+.profile-label-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}.profile-label-row label{margin:0}.profile-version{font-size:11px;color:#78867b;background:var(--sage);border:1px solid var(--line);border-radius:6px;padding:3px 7px;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:.04em}
