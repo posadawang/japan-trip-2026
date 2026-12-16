@@ -54,3 +54,15 @@
 .doc-privacy{margin-bottom:16px}.doc-toolbar{display:flex;gap:12px;align-items:center;margin:16px 0}.doc-toolbar select{width:auto;max-width:80%}.doc-card{min-width:0;overflow-wrap:anywhere}.doc-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.doc-icon{font-size:28px}.doc-filename,.doc-note{font-size:13px;white-space:pre-wrap}.doc-preview img{display:block;max-width:100%;max-height:65vh;object-fit:contain;margin:auto}.doc-preview iframe{width:100%;height:60vh;border:0}.doc-card .actions{flex-wrap:wrap}.doc-card .btn{min-height:36px}@media(max-width:700px){#nav button:last-child{grid-column:1/-1}.doc-preview iframe{height:50vh}}
 
 .hotel-photo{background:var(--sage);border-radius:12px;overflow:hidden;margin-bottom:14px;min-height:42px;display:flex;flex-direction:column;justify-content:center;align-items:center;color:var(--muted);font-size:12px;padding:8px}.hotel-photo:has(img){padding:0}.hotel-photo img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}.hotel-photo-credit{width:100%;padding:6px 9px;font-size:11px;background:#fffefa;color:#263b35}.hotel-photo-credit a{text-decoration:underline}#hotelPhotoPreview{margin:12px 0}
+
+/* V24: reserve identical geometry before, during and after photo loading. */
+.hotel-photo,.hotel-photo:has(img){padding:0;display:block;width:100%;min-width:0;min-height:0;overflow:hidden}
+.hotel-photo-frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:#e5ebe2}
+.hotel-photo-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;aspect-ratio:auto}
+.hotel-photo-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center;padding:12px;color:#65776b}
+.hotel-photo-placeholder>span:first-child{font-size:30px;line-height:1}
+.hotel-photo-frame[aria-busy="true"] .hotel-photo-placeholder{background:linear-gradient(110deg,#e5ebe2 25%,#f2f5ef 45%,#e5ebe2 65%);background-size:240% 100%;animation:hotel-photo-shimmer 1.8s ease-in-out infinite}
+@keyframes hotel-photo-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}
+.hotel-photo-credit{height:30px;line-height:18px;padding:6px 9px;white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;display:block;box-sizing:border-box}
+.hotel-photo-credit::-webkit-scrollbar{display:none}
+@media(prefers-reduced-motion:reduce){.hotel-photo-frame[aria-busy="true"] .hotel-photo-placeholder{animation:none}}
