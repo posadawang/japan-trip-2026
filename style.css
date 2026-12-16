@@ -66,3 +66,5 @@
 .hotel-photo-credit{height:30px;line-height:18px;padding:6px 9px;white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;display:block;box-sizing:border-box}
 .hotel-photo-credit::-webkit-scrollbar{display:none}
 @media(prefers-reduced-motion:reduce){.hotel-photo-frame[aria-busy="true"] .hotel-photo-placeholder{animation:none}}
+
+.cover-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cover-choice{min-width:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--white)}.cover-choice img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--sage)}.cover-choice button{width:100%;min-height:40px}#coverUploadForm input{margin:10px 0}#coverUploadForm button{min-height:44px}#coverEditor h3{margin:16px 0 8px}
